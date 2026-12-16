@@ -1,0 +1,298 @@
+
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    color-scheme: dark;
+    --bg: #080d16;
+    --panel: #111827;
+    --border: #334155;
+    --blue: #38bdf8;
+    --green: #22c55e;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+header {
+    text-align: center;
+    padding: 28px 15px;
+    background: #020617;
+    border-bottom: 2px solid var(--blue);
+}
+
+header h1 {
+    font-size: 42px;
+    font-style: italic;
+    margin: 0;
+    letter-spacing: 3px;
+}
+
+header h1 span {
+    color: var(--blue);
+}
+
+header p {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 4px;
+}
+
+main {
+    max-width: 760px;
+    margin: auto;
+    padding: 12px;
+}
+
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+h2 {
+    color: var(--blue);
+    margin-top: 0;
+}
+
+h3 {
+    text-align: center;
+}
+
+label {
+    display: block;
+    margin: 14px 0 6px;
+    color: var(--muted);
+}
+
+input, select, button {
+    font-size: 16px;
+}
+
+input:not([type="checkbox"]):not([type="range"]),
+select {
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #020617;
+    color: white;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: var(--blue);
+}
+
+input[type="checkbox"] {
+    width: 21px;
+    height: 21px;
+    accent-color: var(--green);
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+button {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: #1e293b;
+    color: white;
+    padding: 14px 8px;
+    margin: 5px 0;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:active {
+    transform: scale(.98);
+}
+
+button.primary {
+    background: #15803d;
+    border-color: #22c55e;
+}
+
+button.danger {
+    background: #991b1b;
+}
+
+.buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.buttons button {
+    flex: 1;
+}
+
+.scoreboard {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.player {
+    text-align: center;
+    background: #020617;
+    border: 2px solid var(--border);
+    padding: 20px 6px;
+    border-radius: 15px;
+}
+
+.player.active {
+    border-color: var(--green);
+    background: #052e16;
+}
+
+.player strong {
+    display: block;
+    font-size: clamp(42px, 12vw, 75px);
+    margin: 10px 0;
+}
+
+.player small {
+    color: var(--muted);
+}
+
+.dartSlots {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.dartSlots span {
+    background: #020617;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    text-align: center;
+    padding: 15px;
+    font-weight: bold;
+}
+
+.total {
+    text-align: center;
+    font-size: 50px;
+    color: var(--green);
+    padding: 10px;
+    font-weight: bold;
+}
+
+#numberPad {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+}
+
+#numberPad button {
+    margin: 0;
+}
+
+#checkout {
+    text-align: center;
+    color: var(--green);
+}
+
+#video {
+    position: fixed;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+}
+
+.cameraView {
+    background: black;
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 12px 0;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+}
+
+#cameraStatus,
+#calibrationInfo {
+    text-align: center;
+    color: var(--blue);
+}
+
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.statsGrid div {
+    background: #020617;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 5px;
+    text-align: center;
+}
+
+.statsGrid small {
+    display: block;
+    color: var(--muted);
+    margin-bottom: 10px;
+}
+
+.statsGrid strong {
+    color: var(--green);
+    font-size: 17px;
+}
+
+#detectedHit {
+    font-size: 36px;
+    text-align: center;
+    color: var(--green);
+    padding: 20px;
+}
+
+details {
+    background: #020617;
+    border-radius: 12px;
+    padding: 12px;
+    margin-top: 15px;
+}
+
+summary {
+    cursor: pointer;
+    color: var(--blue);
+}
+
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--green);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#statistics p {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+}
+
+footer {
+    text-align: center;
+    color: var(--muted);
+    padding: 25px;
+}
+

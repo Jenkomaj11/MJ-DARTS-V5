@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>MJ Darts v5.0</title>
+    <link rel="stylesheet" href="style.css?v=500">
+</head>
+<body>
+
+<header>
+    <h1>MJ <span>DARTS</span></h1>
+    <p>SMART CAMERA EDITION</p>
+</header>
+
+<main>
+
+<section class="panel">
+    <h2>Nova igra</h2>
+
+    <label>Igralni način</label>
+    <select id="gameMode">
+        <option value="local">Lokalna igra</option>
+        <option value="bot">Proti botu</option>
+    </select>
+
+    <label>Začetne točke</label>
+    <select id="startPoints">
+        <option>301</option>
+        <option selected>501</option>
+        <option>701</option>
+    </select>
+
+    <label>Ime igralca</label>
+    <input id="playerName" value="Maj">
+
+    <label>Drugi igralec</label>
+    <input id="opponentName" value="Igralec 2">
+
+    <label>Težavnost bota</label>
+    <select id="botLevel"></select>
+
+    <label class="check">
+        <input type="checkbox" id="doubleOut" checked>
+        Double Out
+    </label>
+
+    <label class="check">
+        <input type="checkbox" id="voice" checked>
+        Glasovno napovedovanje
+    </label>
+
+    <button class="primary" onclick="newGame()">
+        ZAČNI NOVO IGRO
+    </button>
+</section>
+
+<section class="panel">
+    <h2>Rezultat</h2>
+
+    <div id="scoreboard" class="scoreboard"></div>
+
+    <h3 id="turnInfo">Začni novo igro</h3>
+
+    <div id="dartSlots" class="dartSlots">
+        <span>–</span>
+        <span>–</span>
+        <span>–</span>
+    </div>
+
+    <div class="total" id="turnTotal">0</div>
+
+    <p id="checkout"></p>
+
+    <div class="buttons">
+        <button onclick="undoDart()">Razveljavi</button>
+        <button onclick="finishTurn()">Končaj potezo</button>
+    </div>
+
+    <h3>Ročni vnos</h3>
+
+    <div class="buttons">
+        <button onclick="setMultiplier(1)">Single</button>
+        <button onclick="setMultiplier(2)">Double</button>
+        <button onclick="setMultiplier(3)">Triple</button>
+    </div>
+
+    <p id="multiplierInfo">Single</p>
+
+    <div id="numberPad"></div>
+
+    <div class="buttons">
+        <button onclick="addHit(25,1)">25</button>
+        <button onclick="addHit(25,2)">BULL 50</button>
+        <button onclick="addHit(0,1)">MISS</button>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>SMART CAMERA</h2>
+
+    <div class="buttons">
+        <button class="primary" onclick="startCamera()">
+            Vklopi kamero
+        </button>
+        <button onclick="stopCamera()">
+            Izklopi
+        </button>
+    </div>
+
+    <label>Vrsta tarče</label>
+    <select id="boardType">
+        <option value="steel">Klasična</option>
+        <option value="electronic">Elektronska</option>
+    </select>
+
+    <label>
+        Digitalni zoom:
+        <span id="zoomValue">1.0</span>×
+    </label>
+
+    <input type="range" id="zoom"
+           min="1" max="8" step="0.1" value="1">
+
+    <video id="video" autoplay muted playsinline></video>
+
+    <div class="cameraView">
+        <canvas id="cameraCanvas"></canvas>
+    </div>
+
+    <p id="cameraStatus">Kamera ni povezana.</p>
+
+    <button onclick="beginCalibration()">
+        KALIBRIRAJ TARČO
+    </button>
+
+    <p id="calibrationInfo">
+        Kalibracija še ni opravljena.
+    </p>
+
+    <button onclick="undoCalibrationPoint()">
+        Razveljavi kalibracijsko točko
+    </button>
+
+    <button onclick="saveCalibration()">
+        Shrani kalibracijo
+    </button>
+
+    <h3>Samodejno zaznavanje</h3>
+
+    <div class="statsGrid">
+        <div>
+            <small>FPS</small>
+            <strong id="fps">0</strong>
+        </div>
+        <div>
+            <small>Čas zaznave</small>
+            <strong id="detectTime">–</strong>
+        </div>
+        <div>
+            <small>Stanje</small>
+            <strong id="detectState">STOP</strong>
+        </div>
+    </div>
+
+    <label>Občutljivost</label>
+
+    <select id="sensitivity">
+        <option value="9">Visoka</option>
+        <option value="15" selected>Srednja</option>
+        <option value="24">Nizka</option>
+    </select>
+
+    <label class="check">
+        <input type="checkbox" id="autoConfirm">
+        Samodejno potrdi zaznan zadetek
+    </label>
+
+    <button class="primary" onclick="startDetection()">
+        ZAČNI ZAZNAVANJE
+    </button>
+
+    <button onclick="stopDetection()">
+        Ustavi zaznavanje
+    </button>
+
+    <button onclick="resetReference()">
+        Ponovno zajemi prazno tarčo
+    </button>
+
+    <div id="detectedHit">–</div>
+
+    <div class="buttons">
+        <button class="primary" onclick="confirmHit()">
+            Potrdi zadetek
+        </button>
+        <button class="danger" onclick="rejectHit()">
+            Zavrni
+        </button>
+    </div>
+
+    <details open>
+        <summary>Diagnostika zaznavanja</summary>
+        <canvas id="debugCanvas"></canvas>
+        <pre id="debugText">Čakam na zagon.</pre>
+    </details>
+</section>
+
+<section class="panel">
+    <h2>Statistika igre</h2>
+    <div id="statistics"></div>
+</section>
+
+</main>
+
+<footer>MJ Darts | Version 5.0</footer>
+
+<script src="app.js?v=500"></script>
+<script src="camera.js?v=500"></script>
+<script src="detection.js?v=500"></script>
+
+</body>
+</html>
