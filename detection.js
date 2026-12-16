@@ -1,39 +1,53 @@
 
-/* MJ Darts v5.0 - Smart Detection Engine */
+/* MJ DARTS v5.1 - STABLE DETECTION */
 
-let detectionRunning=false;
-let detectionTimer=null;
-let detectionReference=null;
-let detectionPrevious=null;
-let detectionMask=null;
-let detectionRevision=0;
-let pendingHit=null;
-let stableHit=null;
-let stableCount=0;
-let quietFrames=0;
-let detectionStarted=0;
-let previousTick=0;
-let measuredFPS=0;
-let rejectedHit=false;
-let waitingClear=false;
-let emptyReference=null;
+let detectionRunning = false;
+let detectionTimer = null;
+let detectionReference = null;
+let detectionPrevious = null;
+let detectionMask = null;
+let detectionRevision = 0;
 
-const debugCanvas=$('debugCanvas');
-const debugCtx=debugCanvas.getContext('2d');
+let pendingHit = null;
+let stableHit = null;
+let stableCount = 0;
+let quietFrames = 0;
+let detectionStarted = 0;
+
+let previousTick = 0;
+let measuredFPS = 0;
+
+let rejectedHit = false;
+let waitingClear = false;
+let emptyReference = null;
+
+let warmupUntil = 0;
+let clearFrames = 0;
+let referenceReady = false;
+
+let frameWidth = 0;
+let frameHeight = 0;
+
+let noiseFloor = 3;
+
+const debugCanvas = $("debugCanvas");
+const debugCtx = debugCanvas.getContext("2d");
 
 function detectionState(s) {
-    $('detectState').textContent=s;
+    $("detectState").textContent = s;
 }
 
 function grayFrame(f) {
-    const out=new Uint8Array(f.width*f.height);
+    const out = new Uint8Array(
+        f.width*f.height
+    );
 
-    for(let i=0;i<out.length;i++) {
-        const j=i*4;
+    for (let i=0; i<out.length; i++) {
+        const j = i*4;
 
-        out[i]=Math.round(
-            .299*f.data[j]+
-            .587*f.data[j+1]+
+        out[i] = Math.round(
+            .299*f.data[j] +
+            .587*f.data[j+1] +
             .114*f.data[j+2]
         );
     }
@@ -42,13 +56,16 @@ function grayFrame(f) {
 }
 
 function createMask(w,h) {
-    const mask=new Uint8Array(w*h);
+    const mask = new Uint8Array(w*h);
 
-    for(let y=0;y<h;y++) {
-        for(let x=0;x<w;x++) {
-            const p=boardPosition(x,y);
+    for (let y=0; y<h; y++) {
+        for (let x=0; x<w; x++) {
+            const p = boardPosition(x,y);
 
-            if(p&&Math.hypot(p.x,p.y)<=185) {
+            if (
+                p &&
+                Math.hypot(p.x,p.y)<=185
+            ) {
                 mask[y*w+x]=1;
             }
         }
@@ -58,33 +75,35 @@ function createMask(w,h) {
 }
 
 function compareFrames(a,b,threshold) {
-    let light=0;
-    let count=0;
+    let light = 0;
+    let count = 0;
 
-    for(let i=0;i<a.length;i+=7) {
-        if(!detectionMask[i]) continue;
+    for (let i=0; i<a.length; i+=8) {
+        if (!detectionMask[i]) continue;
 
-        light+=b[i]-a[i];
+        light += b[i]-a[i];
         count++;
     }
 
-    light/=Math.max(1,count);
+    light /= Math.max(1,count);
 
-    const binary=new Uint8Array(a.length);
+    const binary = new Uint8Array(a.length);
 
-    let changed=0;
-    let noise=0;
-    let pixels=0;
+    let changed = 0;
+    let noise = 0;
+    let pixels = 0;
 
-    for(let i=0;i<a.length;i++) {
-        if(!detectionMask[i]) continue;
+    for (let i=0; i<a.length; i++) {
+        if (!detectionMask[i]) continue;
 
-        const d=Math.abs(b[i]-a[i]-light);
+        const d = Math.abs(
+            b[i]-a[i]-light
+        );
 
-        noise+=d;
+        noise += d;
         pixels++;
 
-        if(d>=threshold) {
+        if (d>=threshold) {
             binary[i]=1;
             changed++;
         }
@@ -99,16 +118,45 @@ function compareFrames(a,b,threshold) {
     };
 }
 
-function showMask(binary,w,h) {
-    if(debugCanvas.width!==w||
-       debugCanvas.height!==h) {
+function cleanMask(binary,w,h) {
+    const output = new Uint8Array(binary.length);
+
+    for (let y=1; y<h-1; y++) {
+        for (let x=1; x<w-1; x++) {
+            const i = y*w+x;
+
+            if (!binary[i]) continue;
+
+            let neighbors = 0;
+
+            for (let dy=-1; dy<=1; dy++) {
+                for (let dx=-1; dx<=1; dx++) {
+                    neighbors +=
+                        binary[i+dy*w+dx];
+                }
+            }
+
+            if (neighbors>=3) {
+                output[i]=1;
+            }
+        }
+    }
+
+    return output;
+}
+
+function showMask(binary,w,h,tip=null) {
+    if (
+        debugCanvas.width!==w ||
+        debugCanvas.height!==h
+    ) {
         debugCanvas.width=w;
         debugCanvas.height=h;
     }
 
-    const img=debugCtx.createImageData(w,h);
+    const img = debugCtx.createImageData(w,h);
 
-    for(let i=0;i<binary.length;i++) {
+    for (let i=0; i<binary.length; i++) {
         const j=i*4;
         const v=binary[i]?255:0;
 
@@ -119,15 +167,27 @@ function showMask(binary,w,h) {
     }
 
     debugCtx.putImageData(img,0,0);
+
+    if (tip) {
+        debugCtx.strokeStyle="#00ff55";
+        debugCtx.lineWidth=3;
+
+        debugCtx.beginPath();
+        debugCtx.arc(
+            tip.x,tip.y,10,0,Math.PI*2
+        );
+        debugCtx.stroke();
+    }
 }
 
 function findComponents(binary,w,h) {
-    const visited=new Uint8Array(binary.length);
-    const queue=new Int32Array(binary.length);
-    const components=[];
+    const visited = new Uint8Array(binary.length);
+    const queue = new Int32Array(binary.length);
 
-    for(let i=0;i<binary.length;i++) {
-        if(!binary[i]||visited[i]) continue;
+    const components = [];
+
+    for (let i=0; i<binary.length; i++) {
+        if (!binary[i] || visited[i]) continue;
 
         let head=0;
         let tail=1;
@@ -137,28 +197,31 @@ function findComponents(binary,w,h) {
 
         const points=[];
 
-        while(head<tail) {
+        while (head<tail) {
             const p=queue[head++];
             const x=p%w;
             const y=Math.floor(p/w);
 
             points.push({x,y});
 
-            for(let dy=-1;dy<=1;dy++) {
-                for(let dx=-1;dx<=1;dx++) {
-                    if(!dx&&!dy) continue;
+            for (let dy=-1; dy<=1; dy++) {
+                for (let dx=-1; dx<=1; dx++) {
+                    if (!dx&&!dy) continue;
 
                     const nx=x+dx;
                     const ny=y+dy;
 
-                    if(
-                        nx<0||nx>=w||
-                        ny<0||ny>=h
+                    if (
+                        nx<0 || nx>=w ||
+                        ny<0 || ny>=h
                     ) continue;
 
                     const j=ny*w+nx;
 
-                    if(binary[j]&&!visited[j]) {
+                    if (
+                        binary[j] &&
+                        !visited[j]
+                    ) {
                         visited[j]=1;
                         queue[tail++]=j;
                     }
@@ -166,7 +229,10 @@ function findComponents(binary,w,h) {
             }
         }
 
-        if(points.length>=5&&points.length<=6000) {
+        if (
+            points.length>=6 &&
+            points.length<=10000
+        ) {
             components.push(points);
         }
     }
@@ -175,9 +241,10 @@ function findComponents(binary,w,h) {
 }
 
 function estimateTip(points) {
-    let cx=0,cy=0;
+    let cx=0;
+    let cy=0;
 
-    for(const p of points) {
+    for (const p of points) {
         cx+=p.x;
         cy+=p.y;
     }
@@ -185,9 +252,11 @@ function estimateTip(points) {
     cx/=points.length;
     cy/=points.length;
 
-    let xx=0,yy=0,xy=0;
+    let xx=0;
+    let yy=0;
+    let xy=0;
 
-    for(const p of points) {
+    for (const p of points) {
         const x=p.x-cx;
         const y=p.y-cy;
 
@@ -196,13 +265,18 @@ function estimateTip(points) {
         xy+=x*y;
     }
 
-    const angle=.5*Math.atan2(2*xy,xx-yy);
+    const angle=.5*Math.atan2(
+        2*xy,xx-yy
+    );
 
     const ux=Math.cos(angle);
     const uy=Math.sin(angle);
 
-    let min=Infinity,max=-Infinity;
-    let sideMin=Infinity,sideMax=-Infinity;
+    let min=Infinity;
+    let max=-Infinity;
+
+    let sideMin=Infinity;
+    let sideMax=-Infinity;
 
     const projections=points.map(p=>{
         const x=p.x-cx;
@@ -221,11 +295,14 @@ function estimateTip(points) {
     });
 
     const length=max-min;
-    const width=Math.max(1,sideMax-sideMin);
+    const width=Math.max(
+        1,sideMax-sideMin
+    );
 
-    if(length<5||length/width<1.2) {
-        return null;
-    }
+    if (
+        length<7 ||
+        length/width<1.35
+    ) return null;
 
     function endpoint(first) {
         const end=first?min:max;
@@ -238,13 +315,15 @@ function estimateTip(points) {
         let hi=-Infinity;
         let sum=0;
 
-        for(const p of group) {
+        for (const p of group) {
             lo=Math.min(lo,p.s);
             hi=Math.max(hi,p.s);
             sum+=p.s;
         }
 
-        const side=sum/Math.max(1,group.length);
+        const side=sum/Math.max(
+            1,group.length
+        );
 
         return {
             x:cx+ux*end-uy*side,
@@ -258,60 +337,96 @@ function estimateTip(points) {
 
     const tip=a.width<=b.width?a:b;
 
-    const confidence=
-        Math.abs(a.width-b.width)/
-        Math.max(1,a.width,b.width);
+    const score=scorePosition(
+        tip.x,tip.y
+    );
+
+    if (!score || !score.n) return null;
 
     return {
         x:tip.x,
         y:tip.y,
-        confidence,
-        quality:length*Math.min(5,length/width)
+        score,
+        confidence:
+            Math.abs(a.width-b.width)/
+            Math.max(1,a.width,b.width),
+
+        quality:
+            length*Math.min(5,length/width)
     };
 }
 
 function startDetection() {
     stopDetection();
 
-    if(!cameraStream||!boardMatrix) {
-        $('debugText').textContent=
-            'Najprej vklopi kamero in kalibriraj tarčo.';
+    if (!cameraStream || !boardMatrix) {
+        $("debugText").textContent =
+            "Najprej vklopi kamero in kalibriraj tarčo.";
         return;
     }
 
-    if(gameOver||players[current].bot) {
-        $('debugText').textContent=
-            'Začni igro in počakaj na potezo igralca.';
+    if (
+        gameOver ||
+        players[current].bot
+    ) {
+        $("debugText").textContent =
+            "Najprej začni igro.";
         return;
     }
 
-    if(!window.confirm(
-        'Ali je tarča prazna in kamera pri miru?'
+    if (turnDarts.length) {
+        $("debugText").textContent =
+            "Zaznavanje zaženi na začetku poteze.";
+        return;
+    }
+
+    if (!confirm(
+        "Odstrani vse puščice. " +
+        "Po potrditvi se 5 sekund ne dotikaj telefona."
     )) return;
 
     const f=captureFrame();
 
-    if(!f) return;
+    if (!f) return;
 
-    detectionMask=createMask(f.width,f.height);
+    frameWidth=f.width;
+    frameHeight=f.height;
 
-    detectionReference=grayFrame(f);
-    detectionPrevious=detectionReference.slice();
-    emptyReference=detectionReference.slice();
+    detectionMask=createMask(
+        f.width,f.height
+    );
+
+    detectionPrevious=grayFrame(f);
+
+    detectionReference=null;
+    emptyReference=null;
 
     detectionRevision=cameraRevision;
+
     detectionRunning=true;
+    referenceReady=false;
+
     pendingHit=null;
     stableHit=null;
     stableCount=0;
     quietFrames=0;
+    clearFrames=0;
+
     previousTick=0;
     measuredFPS=0;
     detectionStarted=0;
+
     rejectedHit=false;
     waitingClear=false;
 
-    detectionState('READY');
+    noiseFloor=3;
+
+    warmupUntil=performance.now()+5000;
+
+    $("detectedHit").textContent="–";
+    $("detectTime").textContent="–";
+
+    detectionState("WAIT");
 
     detectionLoop();
 }
@@ -325,8 +440,9 @@ function stopDetection() {
     stableHit=null;
     stableCount=0;
 
-    detectionState('STOP');
-    $('fps').textContent='0';
+    detectionState("STOP");
+
+    $("fps").textContent="0";
 }
 
 function resetReference() {
@@ -334,180 +450,299 @@ function resetReference() {
 }
 
 function detectionLoop() {
-    if(!detectionRunning) return;
+    if (!detectionRunning) return;
 
     const now=performance.now();
 
     try {
-        if(
-            cameraRevision!==detectionRevision||
-            !cameraStream||
+        if (
+            cameraRevision!==detectionRevision ||
+            !cameraStream ||
             !boardMatrix
         ) {
-            throw Error('Ponovno kalibriraj tarčo.');
+            throw Error(
+                "Kamera spremenjena. Ponovi kalibracijo."
+            );
         }
 
-        if(previousTick) {
-            const f=1000/(now-previousTick);
+        if (previousTick) {
+            const fps=1000/(now-previousTick);
 
             measuredFPS=measuredFPS
-                ? measuredFPS*.8+f*.2
-                : f;
+                ? measuredFPS*.8+fps*.2
+                : fps;
 
-            $('fps').textContent=
+            $("fps").textContent =
                 measuredFPS.toFixed(1);
         }
 
         previousTick=now;
 
-        if(pendingHit) return;
+        if (gameOver) {
+            stopDetection();
+            detectionState("WIN");
+            return;
+        }
 
         const f=captureFrame();
 
-        if(!f) return;
+        if (!f) return;
+
+        if (
+            f.width!==frameWidth ||
+            f.height!==frameHeight
+        ) {
+            throw Error(
+                "Ločljivost se je spremenila."
+            );
+        }
 
         const gray=grayFrame(f);
 
-        if(gray.length!==detectionMask.length) {
-            throw Error('Ločljivost kamere se je spremenila.');
-        }
-
-        const base=Number($('sensitivity').value);
+        const base=Number(
+            $("sensitivity").value
+        );
 
         const motion=compareFrames(
-            detectionPrevious,gray,base
+            detectionPrevious,
+            gray,
+            Math.max(15,base)
         );
 
         detectionPrevious=gray;
 
-        const threshold=base+
-            Math.min(10,Math.round(motion.mean));
+        const motionLimit=.025;
 
-        const diff=compareFrames(
-            detectionReference,gray,threshold
+        if (motion.ratio<=motionLimit) {
+            quietFrames++;
+
+            noiseFloor =
+                noiseFloor*.9+
+                motion.mean*.1;
+
+        } else {
+            quietFrames=0;
+        }
+
+        const threshold=Math.max(
+            base,
+            Math.min(
+                35,
+                Math.round(noiseFloor*3+5)
+            )
         );
 
-        const lines=[
+        let lines=[
             `Ločljivost: ${f.width} × ${f.height}`,
-            `Prag: ${threshold}`,
-            `Spremenjeni piksli: ${diff.changed}`,
+            `FPS: ${measuredFPS.toFixed(1)}`,
             `Gibanje: ${(motion.ratio*100).toFixed(2)} %`,
-            `Sprememba svetlobe: ${diff.light.toFixed(1)}`,
-            `Šum: ${motion.mean.toFixed(2)}`
+            `Šum: ${motion.mean.toFixed(2)}`,
+            `Prag: ${threshold}`,
+            `Mirne slike: ${quietFrames}`
         ];
 
-        $('debugText').textContent=lines.join('\n');
+        $("debugText").textContent =
+            lines.join("\n");
 
-        if(waitingClear||turnClosed||players[current].bot) {
-            waitingClear=true;
+        if (!referenceReady) {
+            detectionState("WAIT");
 
-            const empty=compareFrames(
-                emptyReference,gray,base
+            const seconds=Math.max(
+                0,
+                Math.ceil(
+                    (warmupUntil-now)/1000
+                )
             );
 
-            detectionState('CLEAR');
+            $("debugText").textContent +=
+                `\nČakanje: ${seconds} s`;
 
-            if(
-                !turnClosed&&
-                !players[current].bot&&
-                !gameOver&&
-                empty.ratio<.001&&
-                motion.ratio<.002
+            if (
+                now>=warmupUntil &&
+                quietFrames>=5
             ) {
                 detectionReference=gray.slice();
-                waitingClear=false;
-                stableCount=0;
-                detectionStarted=0;
+                emptyReference=gray.slice();
 
-                detectionState('READY');
+                referenceReady=true;
+
+                detectionState("READY");
+
+                speak("Ready");
             }
 
             return;
         }
 
-        if(gameOver) {
-            stopDetection();
+        if (pendingHit) {
+            detectionState("HIT");
             return;
         }
 
-        if(rejectedHit) {
-            if(diff.ratio<.0002) {
+        const diff=compareFrames(
+            detectionReference,
+            gray,
+            threshold
+        );
+
+        $("debugText").textContent +=
+            `\nSpremenjeni piksli: ${diff.changed}`+
+            `\nSprememba: ${(diff.ratio*100).toFixed(2)} %`;
+
+        if (
+            waitingClear ||
+            turnClosed ||
+            players[current].bot
+        ) {
+            waitingClear=true;
+
+            detectionState("CLEAR");
+
+            const empty=compareFrames(
+                emptyReference,
+                gray,
+                threshold
+            );
+
+            $("debugText").textContent +=
+                `\nPrazna tarča: ${(empty.ratio*100).toFixed(2)} %`;
+
+            if (
+                empty.ratio<.0015 &&
+                quietFrames>=3
+            ) {
+                clearFrames++;
+            } else {
+                clearFrames=0;
+            }
+
+            if (clearFrames>=5) {
+                if (
+                    turnClosed &&
+                    !players[current].bot &&
+                    !gameOver
+                ) {
+                    finishTurn();
+                }
+
+                if (
+                    !players[current].bot &&
+                    !turnClosed &&
+                    !gameOver
+                ) {
+                    detectionReference=gray.slice();
+                    emptyReference=gray.slice();
+
+                    waitingClear=false;
+                    clearFrames=0;
+                    stableCount=0;
+                    detectionStarted=0;
+
+                    detectionState("READY");
+
+                    speak("Ready");
+                }
+            }
+
+            return;
+        }
+
+        if (rejectedHit) {
+            if (diff.ratio<.0002) {
                 rejectedHit=false;
             } else {
-                detectionState('REMOVE');
+                detectionState("REMOVE");
                 return;
             }
         }
 
-        if(motion.ratio>.008) {
-            quietFrames=0;
+        const clean=cleanMask(
+            diff.binary,
+            f.width,
+            f.height
+        );
+
+        showMask(
+            clean,
+            f.width,
+            f.height
+        );
+
+        if (quietFrames<3) {
             stableCount=0;
             stableHit=null;
 
-            detectionState('MOTION');
+            detectionState("MOTION");
+
+            $("debugText").textContent +=
+                "\nČakam, da se kamera umiri.";
 
             return;
         }
 
-        quietFrames++;
+        if (diff.ratio>.18) {
+            detectionState("ALIGN");
 
-        if(diff.changed<6) {
+            $("debugText").textContent +=
+                "\nVelika sprememba slike. " +
+                "Preveri položaj kamere.";
+
+            return;
+        }
+
+        if (diff.changed<8) {
+            stableCount=0;
+            stableHit=null;
             detectionStarted=0;
-            stableCount=0;
-            stableHit=null;
 
-            detectionState('READY');
-
+            detectionState("READY");
             return;
         }
 
-        if(!detectionStarted) {
+        if (!detectionStarted) {
             detectionStarted=now;
         }
 
-        if(diff.ratio>.15) {
-            detectionState('LIGHT');
-
-            $('debugText').textContent+=
-                '\nPrevelika sprememba slike.';
-
-            return;
-        }
-
-        if(quietFrames<2) return;
-
-        showMask(diff.binary,f.width,f.height);
-
-        const parts=findComponents(
-            diff.binary,f.width,f.height
+        const components=findComponents(
+            clean,
+            f.width,
+            f.height
         );
 
-        const candidates=parts
+        const candidates=components
             .map(estimateTip)
             .filter(Boolean)
-            .sort((a,b)=>b.quality-a.quality);
+            .sort(
+                (a,b)=>b.quality-a.quality
+            );
 
-        $('debugText').textContent+=
-            `\nKomponente: ${parts.length}`+
+        $("debugText").textContent +=
+            `\nKomponente: ${components.length}`+
             `\nKandidati: ${candidates.length}`;
 
         const tip=candidates[0];
 
-        if(!tip) {
+        if (!tip) {
             stableCount=0;
             stableHit=null;
 
-            detectionState('SEARCH');
-
+            detectionState("SEARCH");
             return;
         }
 
-        if(
-            stableHit&&
+        showMask(
+            clean,
+            f.width,
+            f.height,
+            tip
+        );
+
+        if (
+            stableHit &&
             Math.hypot(
                 stableHit.x-tip.x,
                 stableHit.y-tip.y
-            )<=7
+            )<=6
         ) {
             stableCount++;
         } else {
@@ -516,60 +751,57 @@ function detectionLoop() {
 
         stableHit=tip;
 
-        $('debugText').textContent+=
-            `\nStabilnost: ${stableCount}/2`+
-            `\nOcena konice: ${
-                Math.round(tip.confidence*100)
-            } %`;
+        $("debugText").textContent +=
+            `\nStabilnost: ${stableCount}/3`+
+            `\nOcena konice: ${Math.round(tip.confidence*100)} %`+
+            `\nPredlagan zadetek: ${tip.score.label}`;
 
-        if(stableCount<2) {
-            detectionState('VERIFY');
+        if (stableCount<3) {
+            detectionState("VERIFY");
             return;
         }
 
-        const score=scorePosition(tip.x,tip.y);
-
-        if(!score) return;
-
         pendingHit={
             ...tip,
-            score,
-            frame:gray,
+            frame:gray.slice(),
             player:current,
             turn:turnDarts.length
         };
 
-        $('detectedHit').textContent=
-            `${score.label} = ${score.value}`;
+        $("detectedHit").textContent =
+            `${tip.score.label} = ${tip.score.value}`;
 
-        $('detectTime').textContent=
+        $("detectTime").textContent =
             Math.round(
                 performance.now()-detectionStarted
-            )+' ms';
+            )+" ms";
 
-        detectionState('HIT');
+        detectionState("HIT");
 
-        if(
-            $('autoConfirm').checked&&
-            tip.confidence>=.8&&
-            score.n>0
+        if (
+            $("autoConfirm").checked &&
+            tip.confidence>=.8 &&
+            candidates.length===1
         ) {
             confirmHit();
+        } else {
+            speak("Check score");
         }
 
     } catch(e) {
         stopDetection();
 
-        detectionState('ERROR');
+        detectionState("ERROR");
 
-        $('debugText').textContent=e.message;
+        $("debugText").textContent=e.message;
 
     } finally {
-        if(detectionRunning) {
+        if (detectionRunning) {
             detectionTimer=setTimeout(
                 detectionLoop,
                 Math.max(
-                    0,120-(performance.now()-now)
+                    30,
+                    150-(performance.now()-now)
                 )
             );
         }
@@ -577,40 +809,42 @@ function detectionLoop() {
 }
 
 function correctHit(x,y) {
-    if(!pendingHit) return;
+    if (!pendingHit) return;
 
     const score=scorePosition(x,y);
 
-    if(!score) return;
+    if (!score) return;
 
     pendingHit.x=x;
     pendingHit.y=y;
     pendingHit.score=score;
 
-    $('detectedHit').textContent=
+    $("detectedHit").textContent =
         `${score.label} = ${score.value}`;
 }
 
 function confirmHit() {
-    if(!pendingHit) return;
+    if (!pendingHit) return;
 
-    if(
-        pendingHit.player!==current||
+    if (
+        pendingHit.player!==current ||
         pendingHit.turn!==turnDarts.length
     ) {
-        pendingHit=null;
         stopDetection();
         return;
     }
 
-    const h=pendingHit;
+    const hit=pendingHit;
 
-    if(!addHit(h.score.n,h.score.m)) {
+    if (!addHit(
+        hit.score.n,
+        hit.score.m
+    )) {
         stopDetection();
         return;
     }
 
-    detectionReference=h.frame.slice();
+    detectionReference=hit.frame.slice();
 
     pendingHit=null;
     stableHit=null;
@@ -619,28 +853,32 @@ function confirmHit() {
     quietFrames=0;
 
     waitingClear=turnClosed;
+    clearFrames=0;
 
     detectionState(
-        waitingClear?'CLEAR':'READY'
+        waitingClear?"CLEAR":"READY"
     );
 }
 
 function rejectHit() {
-    if(!pendingHit) return;
+    if (!pendingHit) return;
 
     pendingHit=null;
     stableHit=null;
     stableCount=0;
     rejectedHit=true;
 
-    $('detectedHit').textContent=
-        'Odstrani zavrnjeno puščico.';
+    $("detectedHit").textContent =
+        "Odstrani zavrnjeno puščico.";
 
-    detectionState('REMOVE');
+    detectionState("REMOVE");
 }
 
 document.addEventListener(
-    'visibilitychange',()=>{
-        if(document.hidden) stopDetection();
+    "visibilitychange",
+    ()=>{
+        if (document.hidden) {
+            stopDetection();
+        }
     }
 );
